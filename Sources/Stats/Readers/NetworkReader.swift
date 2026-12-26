@@ -93,6 +93,10 @@ class NetworkReader: ObservableObject {
                 // interface wraps past 4 GiB, which can make one sample go
                 // backwards. Per-interface delta treats that as 0 for the
                 // wrapping interface only, never 0 for all traffic.
+                // (No public 64-bit alternative exists for a third-party
+                // app: NET_RT_IFLIST2's if_data64 ibytes/obytes are masked
+                // to (low 32 bits, rounded down to 1024) for non-platform
+                // binaries — see docs/research/net-64bit-counters/.)
                 currentSample[name] = (
                     inBytes: UInt64(networkData.pointee.ifi_ibytes),
                     outBytes: UInt64(networkData.pointee.ifi_obytes))

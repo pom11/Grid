@@ -16,6 +16,16 @@ enum StatsFormatter {
         return String(format: "%.1f", gb)
     }
 
+    /// Short whole-number free space for the dot-matrix bar: "92G", "1.2T".
+    /// Values that would round to 1000G switch to terabytes instead.
+    static func diskFree(_ bytes: UInt64) -> String {
+        let gb = Double(bytes) / 1_000_000_000.0
+        if gb >= 999.5 {
+            return String(format: "%.1fT", gb / 1_000.0)
+        }
+        return "\(Int(gb.rounded()))G"
+    }
+
     static func networkSpeed(_ bytesPerSec: UInt64) -> String {
         if bytesPerSec == 0 { return "0" }
         if bytesPerSec >= 1_000_000_000 {

@@ -9,8 +9,10 @@ import Foundation
 }
 
 @Test func formatMemoryGB() {
-    #expect(StatsFormatter.memoryGB(7_340_032 * 1024) == "7.34")
-    #expect(StatsFormatter.memoryGB(8_660_992 * 1024) == "8.66")
+    // memoryGB is GiB (1024^3), matching how RAM is reported.
+    #expect(StatsFormatter.memoryGB(7_340_032 * 1024) == "7.00")
+    #expect(StatsFormatter.memoryGB(8_660_992 * 1024) == "8.26")
+    #expect(StatsFormatter.memoryGB(38_654_705_664) == "36.00")
 }
 
 @Test func formatDiskGB() {

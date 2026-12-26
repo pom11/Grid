@@ -24,6 +24,16 @@ enum MenuBarStyle: String, CaseIterable, Hashable, Codable {
     }
 }
 
+// MARK: - Disk heat level (by FREE space, not used ratio)
+
+enum DiskLevel: Equatable {
+    case normal
+    case yellow
+    case orange
+    case red
+    case secondary
+}
+
 // MARK: - Combined Menu Bar View
 // Single-view architecture: draws everything in one draw(_:) call
 // to avoid expensive NSStatusItem replicant snapshot traversal.
@@ -121,6 +131,8 @@ final class CombinedMenuBarView: NSView {
         let kind: StatKind
         let temp: String?
         let tempColor: NSColor?
+        /// Fixed-width template for the temp slot; nil uses Self.tempTemplate.
+        let tempTemplate: String?
     }
 
     private func collectItems() -> [Item] {
@@ -135,7 +147,8 @@ final class CombinedMenuBarView: NSView {
                 label: "CPU", value: StatsFormatter.percentage(p),
                 topRow: "CPU", botRow: StatsFormatter.percentage(p),
                 pct: p, history: engine.cpuHistory, color: Self.heat(p), kind: .pct,
-                temp: ctStr, tempColor: ct >= 0 ? Self.tempHeat(ct) : nil
+                temp: ctStr, tempColor: ct >= 0 ? Self.tempHeat(ct) : nil,
+                tempTemplate: nil
             ))
         }
         if engine.showGPU {
@@ -148,7 +161,8 @@ final class CombinedMenuBarView: NSView {
                 label: "GPU", value: v,
                 topRow: "GPU", botRow: v,
                 pct: p, history: engine.gpuHistory, color: c, kind: .pct,
-                temp: gtStr, tempColor: gt >= 0 ? Self.tempHeat(gt) : nil
+                temp: gtStr, tempColor: gt >= 0 ? Self.tempHeat(gt) : nil,
+                tempTemplate: nil
             ))
         }
         if engine.showRAM {
@@ -157,17 +171,24 @@ final class CombinedMenuBarView: NSView {
                 label: "RAM", value: StatsFormatter.percentage(p),
                 topRow: "RAM", botRow: StatsFormatter.percentage(p),
                 pct: p, history: engine.ramHistory, color: Self.heat(p), kind: .pct,
-                temp: nil, tempColor: nil
+                temp: nil, tempColor: nil,
+                tempTemplate: nil
             ))
         }
         if engine.showDisk {
             let p = engine.disk.total > 0 ? Double(engine.disk.used) / Double(engine.disk.total) : 0
             let v = "\(StatsFormatter.diskGB(engine.disk.used))/\(StatsFormatter.diskGB(engine.disk.total))"
+            let color = Self.diskColor(Self.diskHeat(free: engine.disk.free, total: engine.disk.total))
+            // The dot-matrix style draws no numbers, so show free space in
+            // the slot temperatures use for CPU and GPU.
+            let freeText = engine.menuBarStyle == .dotMatrix
+                ? StatsFormatter.diskFree(engine.disk.free) : nil
             items.append(Item(
                 label: "DSK", value: v,
                 topRow: "DSK", botRow: v,
-                pct: p, history: nil, color: Self.heat(p), kind: .disk,
-                temp: nil, tempColor: nil
+                pct: p, history: nil, color: color, kind: .disk,
+                temp: freeText, tempColor: freeText != nil ? color : nil,
+                tempTemplate: freeText != nil ? Self.diskFreeTemplate : nil
             ))
         }
         if engine.showNetwork {
@@ -177,7 +198,8 @@ final class CombinedMenuBarView: NSView {
                 label: "NET", value: "↑\(up) ↓\(dn)",
                 topRow: "↑\(up)", botRow: "↓\(dn)",
                 pct: -1, history: nil, color: .labelColor, kind: .network,
-                temp: nil, tempColor: nil
+                temp: nil, tempColor: nil,
+                tempTemplate: nil
             ))
         }
 
@@ -249,6 +271,8 @@ final class CombinedMenuBarView: NSView {
     }
 
     private static let tempTemplate = "120°"
+    /// Fixed width for the disk free-space slot ("92G" … "99.9T").
+    static let diskFreeTemplate = "99.9T"
 
     private func rowTemplate(for item: Item, top: Bool) -> String? {
         switch item.kind {
@@ -326,7 +350,7 @@ final class CombinedMenuBarView: NSView {
         guard let t = item.temp, let tc = item.tempColor else { return }
         x += 2
         x += drawText(t, font: font, color: tc, at: x,
-                       minTemplate: Self.tempTemplate, align: .right)
+                       minTemplate: item.tempTemplate ?? Self.tempTemplate, align: .right)
     }
 
     // MARK: - Style A: Sparklines + Heat Colors
@@ -371,7 +395,7 @@ final class CombinedMenuBarView: NSView {
             if item.pct >= 0 {
                 x += drawText(item.label, font: _labelFont, color: .secondaryLabelColor, at: x)
                 x += 3
-                let filled = Int(round(item.pct * 16))
+                let filled = Self.dotCount(pct: item.pct)
                 x += drawDotGrid(filled, color: item.color, at: x)
                 drawTemp(item, font: _labelFont, x: &x)
             } else {
@@ -445,7 +469,7 @@ final class CombinedMenuBarView: NSView {
 
     private func tempWidth(_ item: Item, font: NSFont) -> CGFloat {
         guard item.temp != nil else { return 0 }
-        return 2 + textWidth(Self.tempTemplate, font: font)
+        return 2 + textWidth(item.tempTemplate ?? Self.tempTemplate, font: font)
     }
 
     private func widthA(_ items: [Item], x startX: CGFloat) -> CGFloat {
@@ -527,6 +551,35 @@ final class CombinedMenuBarView: NSView {
         if celsius < 70 { return NSColor(red: 0.96, green: 0.77, blue: 0.26, alpha: 1) }
         if celsius < 85 { return NSColor(red: 0.96, green: 0.62, blue: 0.26, alpha: 1) }
         return NSColor(red: 0.96, green: 0.26, blue: 0.26, alpha: 1)
+    }
+
+    /// Disk color by FREE space (used-ratio heat misleads on big volumes:
+    /// 81% used with 92 GB free is not a full disk).
+    static func diskHeat(free: UInt64, total: UInt64) -> DiskLevel {
+        guard total > 0 else { return .secondary }
+        let ratio = Double(free) / Double(total)
+        if free < 20_000_000_000 || ratio < 0.05 { return .red }
+        if ratio < 0.10 { return .orange }
+        if ratio < 0.15 { return .yellow }
+        return .normal
+    }
+
+    static func diskColor(_ level: DiskLevel) -> NSColor {
+        switch level {
+        case .normal:    return .labelColor
+        case .yellow:    return NSColor(red: 0.96, green: 0.77, blue: 0.26, alpha: 1)
+        case .orange:    return NSColor(red: 0.96, green: 0.62, blue: 0.26, alpha: 1)
+        case .red:       return NSColor(red: 0.96, green: 0.26, blue: 0.26, alpha: 1)
+        case .secondary: return .secondaryLabelColor
+        }
+    }
+
+    /// Filled dots of the 4x4 grid. All 16 only when free is under 1%,
+    /// at least 1 whenever any is used. Shared by every dot item.
+    static func dotCount(pct: Double) -> Int {
+        guard pct > 0 else { return 0 }
+        if pct > 0.99 { return 16 }
+        return max(1, min(15, Int(round(pct * 16))))
     }
 
     // MARK: - Icon

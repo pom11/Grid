@@ -27,26 +27,41 @@ class NetworkReader: ObservableObject {
         return digits.allSatisfy { $0 >= "0" && $0 <= "9" }
     }
 
+    /// Fastest link we credit across a counter wrap: 10 Gbit/s in bytes.
+    nonisolated static let maxBytesPerSecond: Double = 1_250_000_000
+
+    /// Bytes moved between two reads of one 32-bit kernel counter.
+    ///
+    /// The counter starts over every 4 GiB, so a smaller value is usually a
+    /// wrap: the wrapping difference is then the real delta. A reset gives
+    /// the same picture but an implausibly large difference, so anything
+    /// above what a 10 Gbit/s link can move in `elapsed` counts as 0.
+    nonisolated static func counterDelta(
+        prev: UInt64, cur: UInt64, elapsed: TimeInterval
+    ) -> UInt64 {
+        if cur >= prev { return cur - prev }
+        guard elapsed > 0, elapsed.isFinite else { return 0 }
+        let wrapped = UInt32(truncatingIfNeeded: cur) &- UInt32(truncatingIfNeeded: prev)
+        return Double(wrapped) <= maxBytesPerSecond * elapsed ? UInt64(wrapped) : 0
+    }
+
     /// Per-interface deltas summed over the interfaces present in both
-    /// samples. An interface whose counters went backwards (reset, or an
-    /// interface removed mid-flight) contributes 0 for this tick instead of
-    /// a spike; a new interface establishes a baseline and contributes 0.
-    /// Doing this per interface — rather than on one grand total — keeps
-    /// the other interfaces reporting traffic when one counter regresses.
+    /// samples. A new interface establishes a baseline and contributes 0.
+    /// Doing this per interface, not on one grand total, keeps the other
+    /// interfaces reporting traffic when one counter wraps or resets.
     nonisolated static func perInterfaceDelta(
         prev: [String: (inBytes: UInt64, outBytes: UInt64)],
-        cur: [String: (inBytes: UInt64, outBytes: UInt64)]
+        cur: [String: (inBytes: UInt64, outBytes: UInt64)],
+        elapsed: TimeInterval
     ) -> (inBytes: UInt64, outBytes: UInt64) {
         var totalIn: UInt64 = 0
         var totalOut: UInt64 = 0
         for (name, sample) in cur {
             guard let old = prev[name] else { continue }
-            if sample.inBytes >= old.inBytes {
-                totalIn = totalIn.addingReported(sample.inBytes - old.inBytes)
-            }
-            if sample.outBytes >= old.outBytes {
-                totalOut = totalOut.addingReported(sample.outBytes - old.outBytes)
-            }
+            totalIn = totalIn.addingReported(
+                counterDelta(prev: old.inBytes, cur: sample.inBytes, elapsed: elapsed))
+            totalOut = totalOut.addingReported(
+                counterDelta(prev: old.outBytes, cur: sample.outBytes, elapsed: elapsed))
         }
         return (inBytes: totalIn, outBytes: totalOut)
     }
@@ -90,9 +105,7 @@ class NetworkReader: ObservableObject {
                let networkData = current.pointee.ifa_data?
                     .assumingMemoryBound(to: if_data.self) {
                 // 32-bit kernel counters (ifi_ibytes is UInt32): a busy
-                // interface wraps past 4 GiB, which can make one sample go
-                // backwards. Per-interface delta treats that as 0 for the
-                // wrapping interface only, never 0 for all traffic.
+                // interface wraps past 4 GiB; counterDelta handles that.
                 // (No public 64-bit alternative exists for a third-party
                 // app: NET_RT_IFLIST2's if_data64 ibytes/obytes are masked
                 // to (low 32 bits, rounded down to 1024) for non-platform
@@ -112,11 +125,12 @@ class NetworkReader: ObservableObject {
         let now = Date()
 
         if let last = lastTime {
+            let elapsed = now.timeIntervalSince(last)
             let delta = NetworkReader.perInterfaceDelta(
-                prev: lastByInterface, cur: currentSample)
+                prev: lastByInterface, cur: currentSample, elapsed: elapsed)
             let r = NetworkReader.rates(
                 inDelta: delta.inBytes, outDelta: delta.outBytes,
-                elapsed: now.timeIntervalSince(last))
+                elapsed: elapsed)
             downloadSpeed = r.download
             uploadSpeed = r.upload
         }

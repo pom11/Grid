@@ -85,7 +85,7 @@ import Foundation
         "en0": (inBytes: 3_000, outBytes: 800),
         "en5": (inBytes: 2_500, outBytes: 100),
     ]
-    let delta = NetworkReader.perInterfaceDelta(prev: prev, cur: cur)
+    let delta = NetworkReader.perInterfaceDelta(prev: prev, cur: cur, elapsed: 2)
     #expect(delta.inBytes == 2_000 + 500)
     #expect(delta.outBytes == 300 + 100)
 }
@@ -100,7 +100,7 @@ import Foundation
     let cur: [String: (inBytes: UInt64, outBytes: UInt64)] = [
         "en5": (inBytes: 1_500, outBytes: 1_200),
     ]
-    let delta = NetworkReader.perInterfaceDelta(prev: prev, cur: cur)
+    let delta = NetworkReader.perInterfaceDelta(prev: prev, cur: cur, elapsed: 2)
     #expect(delta.inBytes == 500)
     #expect(delta.outBytes == 200)
 }
@@ -114,7 +114,7 @@ import Foundation
         "en0": (inBytes: 500, outBytes: 1_000),   // reset backwards
         "en5": (inBytes: 1_000_000, outBytes: 0), // unchanged
     ]
-    let delta = NetworkReader.perInterfaceDelta(prev: prev, cur: cur)
+    let delta = NetworkReader.perInterfaceDelta(prev: prev, cur: cur, elapsed: 2)
     #expect(delta.inBytes == 0)
     #expect(delta.outBytes == 0)
 }
@@ -125,9 +125,21 @@ import Foundation
     let cur: [String: (inBytes: UInt64, outBytes: UInt64)] = [
         "en4": (inBytes: 50_000_000, outBytes: 50_000_000),
     ]
-    let delta = NetworkReader.perInterfaceDelta(prev: prev, cur: cur)
+    let delta = NetworkReader.perInterfaceDelta(prev: prev, cur: cur, elapsed: 2)
     #expect(delta.inBytes == 0)
     #expect(delta.outBytes == 0)
+}
+
+@Test func networkCounterWrapKeepsTheRealDelta() {
+    // 32-bit counter 1 MB below the 4 GiB limit, then 3 MB past it.
+    let limit: UInt64 = 4_294_967_296
+    #expect(NetworkReader.counterDelta(
+        prev: limit - 1_000_000, cur: 3_000_000, elapsed: 2) == 4_000_000)
+    // The same step in 1 ms is faster than any link we support: a reset.
+    #expect(NetworkReader.counterDelta(
+        prev: limit - 1_000_000, cur: 3_000_000, elapsed: 0.001) == 0)
+    #expect(NetworkReader.counterDelta(
+        prev: limit - 1_000_000, cur: 3_000_000, elapsed: 0) == 0)
 }
 
 // MARK: - NetworkReader.rates

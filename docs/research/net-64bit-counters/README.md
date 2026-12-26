@@ -126,12 +126,27 @@ brute-force scan and re-confirmed here — only masked forms exist).
   getifaddrs — returns true 64-bit byte totals to a third-party .app.
   (Getting them would require the app to be a platform binary, which Grid is
   not and must not be.)
-* The 32-bit `getifaddrs` counters are **strictly better** than the
-  NET_RT_IFLIST2 byte fields for us: `if_data`'s `ifi_ibytes`/`ifi_obytes`
-  are the low 32 bits *without* the extra 1024-alignment — reading
-  NET_RT_IFLIST2 instead would only add up-to-1023 bytes of downward
-  quantization noise per tick on top of the identical 32-bit truncation.
-* `ifi_ipackets`/`ifi_opackets` from NET_RT_IFLIST2 are exact 64-bit for
-  anyone — a packet-rate display could use them; a byte-rate display cannot.
+* For our purpose (byte-rate) `getifaddrs` remains at least as good and is
+  simpler: NET_RT_IFLIST2 can only add up-to-1023 bytes of downward
+  quantization per read on top of the identical 32-bit truncation. (Whether
+  getifaddrs itself aligns is an open question, §5.2 — it does not change
+  this conclusion.)
+
+## 5. Residual quirks (deliberately not chased, budget)
+
+1. On this kernel the exact 64-bit `ifi_ipackets` for a non-platform reader
+   sits at a **4-byte window** (msg offset 56), not the 8-aligned
+   `if_data64` slot (52), and the u64 at 112 (obytes region) is neither the
+   masked nor the true obytes — i.e. the non-platform serialization appears
+   to repack more of the counter block than the public `rtsock.c` tag
+   (xnu-12377) shows. The `ifi_ibytes` formula above is nonetheless exact
+   and reproducible (exit-0 probe, en0 + lo0). A follow-up wanting the
+   64-bit *packet* rates should locate the real non-platform packing of
+   that block (probe both 4- and 8-byte windows at 12377-tag field order).
+2. t_39225cda's review recorded a getifaddrs value equal to
+   `true & 0xFFFFFFFF` **without** the 1024-alignment. If NET_RT_IFLIST2
+   applies alignment, getifaddrs (same source struct) plausibly does too —
+   the older measurement was not same-tick. Re-verify with a strict probe
+   before quoting the getifaddrs path as unaligned.
 
 *Probe: `net_iflist2_probe.c` in this directory (clang, no entitlements).*

@@ -97,3 +97,78 @@ private func decodeConfig(_ json: String) throws -> AppConfig {
     #expect(config.monitor.fontSize == 12)
     #expect(config.hotkeys.focusNext == nil)
 }
+
+// MARK: - load() and the user's file
+
+private func writeTempConfig(_ raw: String) throws -> (dir: URL, file: URL) {
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let file = dir.appendingPathComponent("config.json")
+    try raw.write(to: file, atomically: true, encoding: .utf8)
+    return (dir, file)
+}
+
+// If the file is not JSON at all: keep it, use defaults in memory.
+// A read error must never cause a write. On origin/main load() answered
+// the decode failure with defaults + save() — over the user's file.
+@Test func notJSONAtAll_isKeptWithDefaultsInMemory() throws {
+    let raw = "Grid is great {{ not json at all"
+    let (dir, file) = try writeTempConfig(raw)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let config = AppConfig.load(from: file)
+    #expect(config == AppConfig())  // defaults, this run only
+    #expect(try Data(contentsOf: file) == Data(raw.utf8))  // file kept
+}
+
+@Test func truncatedJSON_isKeptWithDefaultsInMemory() throws {
+    let raw = #"{"monitor":{"style":"#  // cut off mid-value
+    let (dir, file) = try writeTempConfig(raw)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let config = AppConfig.load(from: file)
+    #expect(config == AppConfig())
+    #expect(try Data(contentsOf: file) == Data(raw.utf8))
+}
+
+@Test func oneBadValue_keepsEveryOtherValueAndTheFile() throws {
+    let raw = #"{"monitor":{"style":"fancy","showCPU":false,"refreshInterval":5}}"#
+    let (dir, file) = try writeTempConfig(raw)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let config = AppConfig.load(from: file)
+    #expect(config.monitor.style == .dotMatrix)      // bad key -> its default
+    #expect(config.monitor.showCPU == false)         // kept
+    #expect(config.monitor.refreshInterval == 5.0)   // kept
+    #expect(try Data(contentsOf: file) == Data(raw.utf8))  // load never writes
+}
+
+// A read error (here: the path is a directory) must yield defaults
+// without a write attempt and without a crash.
+@Test func unreadableFile_usesDefaultsWithoutWrite() throws {
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString)
+    let file = dir.appendingPathComponent("config.json")
+    try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let config = AppConfig.load(from: file)
+    #expect(config == AppConfig())
+}
+
+@Test func validFile_loadDoesNotRewriteIt() throws {
+    let raw = #"{"monitor":{"refreshInterval":3}}"#
+    let (dir, file) = try writeTempConfig(raw)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    _ = AppConfig.load(from: file)
+    #expect(try Data(contentsOf: file) == Data(raw.utf8))
+}
+
+// First run (no file yet) still seeds defaults — an existing user
+// behavior, deliberately kept: it gives the user a file to edit.
+@Test func missingFile_seedsDefaultsFile() throws {
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString)
+    let file = dir.appendingPathComponent("config.json")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let config = AppConfig.load(from: file)
+    #expect(config == AppConfig())
+    #expect(FileManager.default.fileExists(atPath: file.path))
+}

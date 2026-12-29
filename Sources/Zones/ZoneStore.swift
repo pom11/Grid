@@ -122,6 +122,7 @@ final class ZoneStore: ObservableObject {
             let dir = fileURL.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(zones)
+            BrokenFile.keepAside(fileURL, as: [Zone].self)
             try data.write(to: fileURL, options: .atomic)
             log.debug("Saved \(self.zones.count) zones")
         } catch {

@@ -123,7 +123,7 @@ Requires **full Xcode**, not just Command Line Tools — the build compiles `Ass
 
 Zones are stored separately in `~/.config/grid/zones.json`. Edit zones in the Grid tab rather than by hand.
 
-> **Hand-editing notes.** A wrong value resets only its own key to the default (named once in the log); every other value is kept. A file that cannot be parsed at all — `config.json` or `zones.json` — is never written over: Grid uses defaults for that run and leaves your file untouched, so fix the file and relaunch. A missing file is still seeded with defaults on first run.
+> **Hand-editing notes.** A wrong value resets only its own key to the default (named once in the log); every other value is kept. A file that cannot be parsed at all — `config.json` or `zones.json` — is not written over at start: Grid uses defaults for that run and leaves your file untouched, so fix the file and relaunch. If you change a setting in the app before that, your unreadable file is kept next to the new one as `config.json.broken` or `zones.json.broken`. A missing file is still seeded with defaults on first run.
 
 ## Update
 

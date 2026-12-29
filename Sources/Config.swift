@@ -40,6 +40,29 @@ extension KeyedDecodingContainer {
     }
 }
 
+/// A settings file that could not be read stays on disk, but the first change
+/// made in the settings window saves on top of it. Before that save, the
+/// unreadable file is moved aside as `<name>.broken`, so nothing the user
+/// typed is lost. A readable file is left alone.
+enum BrokenFile {
+    static func keepAside<T: Decodable>(_ url: URL, as type: T.Type) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: url.path) else { return }
+        if let data = try? Data(contentsOf: url),
+           (try? JSONDecoder().decode(type, from: data)) != nil { return }
+        let aside = url.appendingPathExtension("broken")
+        try? fm.removeItem(at: aside)
+        do {
+            try fm.moveItem(at: url, to: aside)
+            configLog.error(
+                "'\(url.lastPathComponent, privacy: .public)' was unreadable and is being replaced — old file kept as '\(aside.lastPathComponent, privacy: .public)'")
+        } catch {
+            configLog.error(
+                "Cannot keep the unreadable '\(url.lastPathComponent, privacy: .public)' aside (\(error.localizedDescription, privacy: .public))")
+        }
+    }
+}
+
 struct AppConfig: Codable, Equatable {
     var grid: GridConfig = .default
     var displayGrids: [DisplayGridConfig] = []
@@ -211,6 +234,7 @@ struct AppConfig: Codable, Equatable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(self) else { return }
+        BrokenFile.keepAside(url, as: AppConfig.self)
         try? data.write(to: url, options: .atomic)
     }
 }

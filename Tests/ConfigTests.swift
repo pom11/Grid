@@ -172,3 +172,31 @@ private func writeTempConfig(_ raw: String) throws -> (dir: URL, file: URL) {
     #expect(config == AppConfig())
     #expect(FileManager.default.fileExists(atPath: file.path))
 }
+
+@Test func firstSaveAfterABrokenFileKeepsItAside() throws {
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let file = dir.appendingPathComponent("config.json")
+    let typed = Data("{\"monitor\": {\"showCPU\": false,}".utf8)
+    try typed.write(to: file)
+    var config = AppConfig.load(from: file)
+    #expect(try Data(contentsOf: file) == typed)      // start leaves it alone
+    config.monitor.showGPU = false
+    config.save(to: file)                             // a change in the app
+    let aside = dir.appendingPathComponent("config.json.broken")
+    #expect(try Data(contentsOf: aside) == typed)
+    #expect(AppConfig.load(from: file).monitor.showGPU == false)
+
+    config.save(to: file)                             // a good file is not moved
+    #expect(try Data(contentsOf: aside) == typed)
+
+    let zonesFile = dir.appendingPathComponent("zones.json")
+    try typed.write(to: zonesFile)
+    let store = ZoneStore(fileURL: zonesFile)
+    store.load()
+    store.save()
+    #expect(try Data(contentsOf: dir.appendingPathComponent("zones.json.broken")) == typed)
+}

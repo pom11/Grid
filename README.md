@@ -117,13 +117,13 @@ Requires **full Xcode**, not just Command Line Tools — the build compiles `Ass
 | `hotkeys.moveNextDisplay` / `movePrevDisplay` | `124` / `6400`, `123` / `6400` | |
 | `monitor.showStats` | `true` | |
 | `monitor.style` | `"dotMatrix"` | valid: `sparklines`, `cleanNumbers`, `dotMatrix`, `minimal`, `twoRow` |
-| `monitor.refreshInterval` | `2` | seconds; if editing by hand, keep it 1 or more — smaller values were never validated |
+| `monitor.refreshInterval` | `2` | seconds, minimum 1 — a smaller or negative value is clamped up to 1 and reported in the log |
 | `monitor.fontSize` | `10` | UI range 8–14 |
 | `monitor.showCPU`, `showGPU`, `showRAM`, `showDisk`, `showSensors`, `showNetwork` | `true` | one key each |
 
 Zones are stored separately in `~/.config/grid/zones.json`. Edit zones in the Grid tab rather than by hand.
 
-> **Warning — hand-editing is risky.** A single type-wrong value or unknown style name silently resets all settings to defaults and rewrites `config.json`. A corrupt `zones.json` silently restores the 15 default zones. Keep a backup before editing.
+> **Hand-editing notes.** A wrong value resets only its own key to the default (named once in the log); every other value is kept. A file that cannot be parsed at all — `config.json` or `zones.json` — is never written over: Grid uses defaults for that run and leaves your file untouched, so fix the file and relaunch. A missing file is still seeded with defaults on first run.
 
 ## Update
 
@@ -145,7 +145,7 @@ Or use the About tab: "Check Now", or leave "Check for updates on launch" enable
 
 - Presets (saved multi-window layouts) are not built.
 - If you click "Later" on the Accessibility prompt, there is no re-prompt until relaunch — window hotkeys do nothing until granted.
-- Manual config edits (defaults/ranges above) are not validated or clamped.
+- Manual config edits are type-checked per key (a wrong type falls back to that key's default) but not range-checked: `grid.columns`/`rows` and `monitor.fontSize` accept any number. `monitor.refreshInterval` is clamped to the 1 s minimum.
 - If a system read fails while running, the menu bar keeps showing the last value (frozen numbers, not an error). In Dot Matrix style, a failed GPU read shows as 0 dots.
 - Two running instances are not prevented — run exactly one.
 - Temperature sensors need SMC access; when unavailable the columns simply disappear.

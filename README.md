@@ -12,52 +12,64 @@
   <a href="https://github.com/pom11/homebrew-tap"><img src="https://img.shields.io/badge/homebrew-pom11%2Ftap-yellow?logo=homebrew" alt="Homebrew"></a>
 </p>
 
-<p align="center">
-A keyboard-driven macOS menu bar app for window management and system monitoring.<br>
-Snap windows to zones, cycle focus between windows, move windows across displays — all without touching the mouse.
-</p>
+A keyboard-driven macOS menu bar app that snaps windows to zones, cycles keyboard focus between windows, moves windows across displays, and shows system stats in the menu bar — for keyboard-first users.
 
 <p align="center">
   <img src="assets/menubar.png" width="720" alt="Menu bar with system stats">
 </p>
 
-Built with Swift and SwiftUI. No Electron. No frameworks. Just a native menu bar app that stays out of your way.
-
 ## Screenshots
 
 <p align="center">
-  <img src="assets/settings-grid.png" width="540" alt="Grid settings with zone editor">
+  <img src="assets/settings-grid.png" width="540" alt="Grid tab: zone editor with 32x18 grid and drag-to-select">
 </p>
-<p align="center"><em>Grid tab — zone editor with 32x18 ultra-fine grid and drag-to-select</em></p>
 
 <p align="center">
-  <img src="assets/settings-monitor.png" width="540" alt="Monitor settings">
+  <img src="assets/settings-monitor.png" width="540" alt="Monitor tab: 5 menu bar styles, metric toggles, font size">
 </p>
-<p align="center"><em>Monitor tab — 5 menu bar styles, metric toggles, font size</em></p>
-
-## Why
-
-I wanted a single lightweight app to manage window layouts and keep an eye on system stats — without ever reaching for the mouse. Most window managers don't show system info. Most system monitors don't snap windows. And almost none of them let you cycle keyboard focus between windows.
-
-Grid does all three from one menu bar icon. Define zones on a grid, assign hotkeys, and snap any window instantly. Cycle focus between windows with a keystroke — no clicking, no mouse, no alt-tab guessing. Move windows across displays without dragging. Meanwhile, CPU, GPU, RAM, disk, temperatures, and network speed sit right in the menu bar — no extra apps needed.
 
 ## Features
 
-- **Keyboard-driven** — snap, focus, and move windows without touching the mouse
 - **Window snapping** — snap any window to predefined zones with keyboard shortcuts
-- **Keyboard focus** — cycle focus between windows with hotkeys, no mouse needed
-- **Ultra-fine grid** — 32x18 grid for precise zone positioning
-- **Zone editor** — drag-to-select zone boundaries with live preview
+- **Keyboard focus** — cycle focus between windows with hotkeys
+- **Multi-display** — move windows between displays with hotkeys
+- **Ultra-fine grid** — 32x18 grid, drag-to-select zone boundaries
 - **System monitor** — CPU, GPU, RAM, disk, network stats in the menu bar
-- **Temperature sensors** — CPU and GPU temps displayed inline via SMC
+- **Temperature sensors** — CPU and GPU temps via SMC
 - **5 menu bar styles** — Sparklines, Numbers, Dot Matrix, Minimal, Two-Row
 - **Heat colors** — values change from white to yellow to orange to red based on load
-- **Multi-display** — move windows between displays with hotkeys
-- **Default layouts** — pre-configured zones for halves, quarters, thirds, and two-thirds
+- **Per-display grids** — a different grid preset per display, vertical option
 - **Configurable margins** — adjustable gaps between windows and screen edges
 - **Launch at login** — native macOS login item support
-- **JSON config** — all settings stored in `~/.config/grid/config.json`
-- **Presets** (planned) — save and recall full window layouts with a single hotkey
+- **JSON config** — settings in `~/.config/grid/config.json`
+
+## Install
+
+### Homebrew (recommended)
+
+```sh
+brew install --cask pom11/tap/grid
+```
+
+Signed with Developer ID and notarized. Installs to `/Applications`.
+
+### From source
+
+```sh
+git clone https://github.com/pom11/Grid.git && cd Grid && make install
+```
+
+Requires **full Xcode**, not just Command Line Tools — the build compiles `Assets.xcassets` with `actool`, which is absent from CLT. `make install` builds release, assembles `Grid.app`, ad-hoc codesigns it (`codesign --sign -`) and copies it to `/Applications`.
+
+### Requirements
+
+- macOS 14.0+
+- Accessibility permission for window management: System Settings → Privacy & Security → Accessibility → enable Grid
+
+## First use
+
+1. Grant Accessibility permission, then restart Grid.
+2. Focus a window and press ⌥⌘↩ to maximize it; other defaults are in the tables below, the menu bar icon shows system stats.
 
 ## Default Shortcuts
 
@@ -82,111 +94,81 @@ Grid does all three from one menu bar icon. Define zones on a grid, assign hotke
 | Move to next display | ⌃⌥⌘→ |
 | Move to previous display | ⌃⌥⌘← |
 
-## Install
+## Settings — four tabs
 
-### Homebrew (recommended)
-
-```sh
-brew install --cask pom11/tap/grid
-```
-
-Signed and notarized — no Gatekeeper warnings, no `xattr` workarounds. Installs directly to `/Applications`.
-
-### From source
-
-```sh
-git clone https://github.com/pom11/Grid.git && cd Grid && make install
-```
-
-Requires Xcode Command Line Tools.
-
-### Requirements
-
-- macOS 14.0+ (Sonoma or later)
-- Accessibility permission (for window management)
-
-## Menu Bar Styles
-
-| Style | Description |
-|-------|-------------|
-| **Sparklines** | Mini bar charts + heat-colored values |
-| **Numbers** | Clean numeric values with heat colors |
-| **Dot Matrix** | 4x4 dot grids showing load level |
-| **Minimal** | Sparklines without labels |
-| **Two-Row** | Compact two-line layout with sparklines |
-
-All styles show inline CPU/GPU temperatures when sensor monitoring is enabled.
+- **Monitor** — style picker (5 styles), per-metric toggles, font size 8–14, update interval 1/2/3/5 s
+- **Grid** — zone list with thumbnails, per-display preset picker + Vertical toggle, global margin stepper, drag-to-select zone editor on the 32x18 grid
+- **Hotkeys** — four recorder fields; warns on a collision inside Grid
+- **About** — launch-at-login toggle, version, Updates section ("Check for updates on launch" toggle + "Check Now" button)
 
 ## Config
 
-All settings are stored in `~/.config/grid/config.json`. You can edit this file directly — Grid picks up changes on next launch.
+`~/.config/grid/config.json`, picked up at next launch. Every key with its default:
 
-```json
-{
-  "grid": { "columns": 32, "margin": 8, "rows": 18 },
-  "hotkeys": {
-    "focusNext": { "keyCode": 124, "modifiers": 6144 },
-    "focusPrevious": { "keyCode": 123, "modifiers": 6144 },
-    "moveNextDisplay": { "keyCode": 124, "modifiers": 6400 },
-    "movePrevDisplay": { "keyCode": 123, "modifiers": 6400 }
-  },
-  "monitor": {
-    "fontSize": 10,
-    "refreshInterval": 2,
-    "showCPU": true,
-    "showDisk": true,
-    "showGPU": true,
-    "showNetwork": true,
-    "showRAM": true,
-    "showSensors": true,
-    "showStats": true,
-    "style": "dotMatrix"
-  }
-}
+| Key | Default | Notes |
+|-----|---------|-------|
+| `grid.columns` | `32` | |
+| `grid.rows` | `18` | |
+| `grid.margin` | `6` | global; applies to every display |
+| `grid.preset` | `"standard"` | |
+| `grid.vertical` | `false` | |
+| `displayGrids` | `[]` | array of `{ displayIndex, preset, vertical }` — per-display grid override; margin always comes from `grid.margin` |
+| `hotkeys.focusNext` / `focusPrevious` | `124` / `6144`, `123` / `6144` | keyCode / modifiers, raw Carbon numbers; prefer recording them in the Hotkeys tab |
+| `hotkeys.moveNextDisplay` / `movePrevDisplay` | `124` / `6400`, `123` / `6400` | |
+| `monitor.showStats` | `true` | |
+| `monitor.style` | `"dotMatrix"` | valid: `sparklines`, `cleanNumbers`, `dotMatrix`, `minimal`, `twoRow` |
+| `monitor.refreshInterval` | `2` | seconds; if editing by hand, keep it 1 or more — smaller values were never validated |
+| `monitor.fontSize` | `10` | UI range 8–14 |
+| `monitor.showCPU`, `showGPU`, `showRAM`, `showDisk`, `showSensors`, `showNetwork` | `true` | one key each |
+
+Zones are stored separately in `~/.config/grid/zones.json`. Edit zones in the Grid tab rather than by hand.
+
+> **Warning — hand-editing is risky.** A single type-wrong value or unknown style name silently resets all settings to defaults and rewrites `config.json`. A corrupt `zones.json` silently restores the 15 default zones. Keep a backup before editing.
+
+## Update
+
+```sh
+brew upgrade --cask pom11/tap/grid
 ```
 
-Zones are stored separately in `~/.config/grid/zones.json`. Presets (planned) will be stored in `~/.config/grid/presets.json`.
+Or use the About tab: "Check Now", or leave "Check for updates on launch" enabled (default).
 
-## Project structure
+## Release (maintainers)
 
+1. Bump `CFBundleShortVersionString` in `Sources/Info.plist`, commit.
+2. Annotated tag `vX.Y.Z`.
+3. `make build`.
+4. Developer ID sign, notarize, staple.
+5. GitHub release with `Grid.dmg` asset; update the homebrew cask version + sha256.
+
+## Known limits
+
+- Presets (saved multi-window layouts) are not built.
+- If you click "Later" on the Accessibility prompt, there is no re-prompt until relaunch — window hotkeys do nothing until granted.
+- Manual config edits (defaults/ranges above) are not validated or clamped.
+- If a system read fails while running, the menu bar keeps showing the last value (frozen numbers, not an error). In Dot Matrix style, a failed GPU read shows as 0 dots.
+- Two running instances are not prevented — run exactly one.
+- Temperature sensors need SMC access; when unavailable the columns simply disappear.
+
+## Development
+
+Built with Swift and SwiftUI. Requires full Xcode. No external SwiftPM dependencies — the build works offline.
+
+```sh
+swift build
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test   # 91 tests, Swift Testing
+make build   # assembles ./build/Grid.app
+make run     # launches it
 ```
-Sources/
-  GridApp.swift              App entry point, menu bar, status item
-  Config.swift               JSON config model, persistence
-  HotKeyManager.swift        Global hotkey registration (Carbon)
-  Settings/
-    SettingsWindow.swift      Settings window with sidebar navigation
-    GeneralTab.swift          Launch at login, about
-    MonitorTab.swift          Menu bar style, metrics, font size
-    GridTab.swift             Zone list with thumbnails and editor
-    HotkeysTab.swift          Focus cycling and display move hotkeys
-    HotKeyRecorderView.swift  Keyboard shortcut recorder
-  Stats/
-    StatsEngine.swift         System stats polling, history
-    CombinedMenuBar.swift     5 menu bar styles, heat colors, sparklines
-    StatsFormatter.swift      Number formatting helpers
-    Readers/                  CPU, GPU, RAM, disk, network, sensor readers
-  Window/
-    WindowSnapper.swift       Snap windows to zones
-    WindowCycler.swift        Focus cycling between windows
-    AccessibilityEngine.swift AXUIElement window control
-    ScreenHelper.swift        Multi-display geometry
-    WindowModel.swift         Window data model
-  Zones/
-    Zone.swift                Zone model, grid config
-    ZoneStore.swift           Zone persistence
-    ZoneGridEditor.swift      Drag-to-select grid editor
-  Presets/ (planned)
-    Preset.swift              Preset model, match rules
-    PresetStore.swift          Preset persistence
-    PresetApplier.swift        Apply preset layouts to windows
-  SMC/
-    smc.c                     SMC sensor access (C)
-```
+
+CI (GitHub Actions, `macos-latest`) builds and tests on push to `main` and on pull requests.
+
+## Deeper docs
+
+- `docs/research/net-64bit-counters/` — kernel network-counter layout research + probe
+- `FINDINGS_hotkeys_screensharing.md` — hotkey/screensharing diagnostics notes
 
 ## Support the project
-
-If Grid keeps your desktop tidy and your CPU cool, consider buying me some electricity:
 
 | Currency | Address |
 |----------|---------|

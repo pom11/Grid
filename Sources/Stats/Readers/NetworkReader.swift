@@ -6,6 +6,10 @@ import os.log
 class NetworkReader: ObservableObject {
     @Published var uploadSpeed: UInt64 = 0
     @Published var downloadSpeed: UInt64 = 0
+    /// False until rates have actually been computed. 0 B/s is a legitimate
+    /// reading, so availability needs its own signal; the first tick only
+    /// builds the counter baseline and is honestly "no value".
+    @Published private(set) var isAvailable = false
 
     private let logger = Logger(subsystem: "ro.pom.grid", category: "network")
     private var lastByInterface: [String: (inBytes: UInt64, outBytes: UInt64)] = [:]
@@ -89,6 +93,8 @@ class NetworkReader: ObservableObject {
 
         guard getifaddrs(&ifaddr) == 0, let firstAddr = ifaddr else {
             logger.error("Failed to get network interfaces")
+            // Never freeze on the old rates: no trustworthy read means no value.
+            isAvailable = false
             return
         }
 
@@ -133,6 +139,7 @@ class NetworkReader: ObservableObject {
                 elapsed: elapsed)
             downloadSpeed = r.download
             uploadSpeed = r.upload
+            isAvailable = true
         }
 
         lastByInterface = currentSample

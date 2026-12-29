@@ -21,7 +21,7 @@ A keyboard-driven macOS menu bar app that snaps windows to zones, cycles keyboar
 ## Screenshots
 
 <p align="center">
-  <img src="assets/settings-grid.png" width="540" alt="Grid tab: zone editor with 32x18 grid and drag-to-select">
+  <img src="assets/settings-grid.png" width="540" alt="Grid tab: zone list with thumbnails, shortcut fields and margin stepper">
 </p>
 
 <p align="center">

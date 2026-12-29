@@ -6,6 +6,9 @@ import os.log
 class RAMReader: ObservableObject {
     @Published var free: UInt64 = 0
     @Published var used: UInt64 = 0
+    /// False until the first fully-successful read. 0 bytes free/used are
+    /// legitimate values, so availability needs its own signal.
+    @Published private(set) var isAvailable = false
 
     let total: UInt64
 
@@ -64,6 +67,8 @@ class RAMReader: ObservableObject {
 
         guard result == KERN_SUCCESS else {
             logger.error("Failed to get RAM info: \(result)")
+            // Never freeze on the old value: no trustworthy read means no value.
+            isAvailable = false
             return
         }
 
@@ -78,5 +83,6 @@ class RAMReader: ObservableObject {
             compressorPages: UInt64(stats.compressor_page_count),
             pageSize: pageSize,
             totalBytes: total)
+        isAvailable = true
     }
 }

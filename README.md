@@ -146,7 +146,7 @@ Or use the About tab: "Check Now", or leave "Check for updates on launch" enable
 - Presets (saved multi-window layouts) are not built.
 - If you click "Later" on the Accessibility prompt, there is no re-prompt until relaunch — window hotkeys do nothing until granted.
 - Manual config edits are type-checked per key (a wrong type falls back to that key's default) but not range-checked: `grid.columns`/`rows` and `monitor.fontSize` accept any number. `monitor.refreshInterval` is clamped to the 1 s minimum.
-- If a system read fails while running, the menu bar keeps showing the last value (frozen numbers, not an error). In Dot Matrix style, a failed GPU read shows as 0 dots.
+- If a system read fails, the affected item shows `--` (no value) instead of a frozen or zero number; it returns once a read succeeds again. Disk is the deliberate exception: it keeps the last good value between its slow refreshes.
 - Two running instances are not prevented — run exactly one.
 - Temperature sensors need SMC access; when unavailable the columns simply disappear.
 

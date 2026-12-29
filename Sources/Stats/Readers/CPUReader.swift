@@ -4,7 +4,8 @@ import os.log
 
 @MainActor
 class CPUReader: ObservableObject {
-    @Published var usage: Double = 0.0
+    @Published var usage: Double = -1 // 0.0 to 1.0, -1 = no trustworthy value yet
+    var isAvailable: Bool { usage >= 0 }
 
     private let logger = Logger(subsystem: "ro.pom.grid", category: "cpu")
     private let hostPort = mach_host_self()
@@ -57,6 +58,8 @@ class CPUReader: ObservableObject {
 
         guard result == KERN_SUCCESS, let cpuInfo = cpuInfo else {
             logger.error("Failed to get CPU info: \(result)")
+            // Never freeze on the old value: no trustworthy read means no value.
+            usage = -1
             return
         }
 
@@ -85,6 +88,11 @@ class CPUReader: ObservableObject {
         if let last = lastTicks, let value = CPUReader.usage(
             current: ticks, previous: last) {
             usage = value
+        } else {
+            // No baseline yet, or the delta cannot be trusted (core-count
+            // change, bad row shapes, zero total): show "no value", not
+            // the previous tick's number.
+            usage = -1
         }
 
         lastTicks = ticks

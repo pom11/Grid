@@ -125,14 +125,13 @@ struct GridConfig: Codable, Equatable, Hashable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        columns = try c.decodeIfPresent(Int.self, forKey: .columns) ?? 32
-        rows = try c.decodeIfPresent(Int.self, forKey: .rows) ?? 18
-        margin = try c.decodeIfPresent(CGFloat.self, forKey: .margin) ?? 6
-        preset = try c.decodeIfPresent(GridPreset.self, forKey: .preset) ?? {
-            // Infer preset from existing columns/rows for backward compat
-            GridPreset.matching(columns: columns, rows: rows) ?? .standard
-        }()
-        vertical = try c.decodeIfPresent(Bool.self, forKey: .vertical) ?? false
+        // Per-key fallback: one wrong value resets only its own key
+        // (see KeyedDecodingContainer.decodedOrDefault in Config.swift).
+        columns = c.decodedOrDefault(Int.self, forKey: .columns, orDefault: 32)
+        rows = c.decodedOrDefault(Int.self, forKey: .rows, orDefault: 18)
+        margin = c.decodedOrDefault(CGFloat.self, forKey: .margin, orDefault: 6)
+        preset = c.decodedOrDefault(GridPreset.self, forKey: .preset, orDefault: GridPreset.matching(columns: columns, rows: rows) ?? .standard)
+        vertical = c.decodedOrDefault(Bool.self, forKey: .vertical, orDefault: false)
     }
 
     /// Apply preset dimensions, respecting vertical toggle

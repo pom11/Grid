@@ -171,22 +171,33 @@ struct AppConfig: Codable, Equatable {
     }()
 
     static func load() -> AppConfig {
-        guard FileManager.default.fileExists(atPath: fileURL.path),
-              let data = try? Data(contentsOf: fileURL),
+        load(from: fileURL)
+    }
+
+    /// Read the config at an explicit path. load() = load(from: fileURL);
+    /// the path is a parameter so tests never touch the real
+    /// ~/.config/grid/config.json.
+    static func load(from url: URL) -> AppConfig {
+        guard FileManager.default.fileExists(atPath: url.path),
+              let data = try? Data(contentsOf: url),
               let config = try? JSONDecoder().decode(AppConfig.self, from: data) else {
             let config = AppConfig()
-            config.save()
+            config.save(to: url)
             return config
         }
         return config
     }
 
     func save() {
-        let dir = Self.fileURL.deletingLastPathComponent()
+        save(to: Self.fileURL)
+    }
+
+    func save(to url: URL) {
+        let dir = url.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(self) else { return }
-        try? data.write(to: Self.fileURL, options: .atomic)
+        try? data.write(to: url, options: .atomic)
     }
 }

@@ -116,13 +116,22 @@ final class StatsEngine: ObservableObject {
         }
         tickCount &+= 1
 
-        cpuHistory.append(cpu.usage)
-        if cpuHistory.count > maxHistory { cpuHistory.removeFirst() }
-        gpuHistory.append(max(gpu.usage, 0))
-        if gpuHistory.count > maxHistory { gpuHistory.removeFirst() }
-        let ramPct = ram.total > 0 ? Double(ram.used) / Double(ram.total) : 0
-        ramHistory.append(ramPct)
-        if ramHistory.count > maxHistory { ramHistory.removeFirst() }
+        // History feeds the sparklines — only trustworthy values belong
+        // in it. An unavailable reading adds no point: a stale sparkline
+        // is the same lie a stale number is.
+        if cpu.isAvailable {
+            cpuHistory.append(cpu.usage)
+            if cpuHistory.count > maxHistory { cpuHistory.removeFirst() }
+        }
+        if gpu.isAvailable {
+            gpuHistory.append(gpu.usage)
+            if gpuHistory.count > maxHistory { gpuHistory.removeFirst() }
+        }
+        if ram.isAvailable {
+            let ramPct = ram.total > 0 ? Double(ram.used) / Double(ram.total) : 0
+            ramHistory.append(ramPct)
+            if ramHistory.count > maxHistory { ramHistory.removeFirst() }
+        }
 
         objectWillChange.send()
     }

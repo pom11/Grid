@@ -140,37 +140,38 @@ final class CombinedMenuBarView: NSView {
         let sensorsOn = engine.showSensors && engine.sensors.isAvailable
 
         if engine.showCPU {
-            let p = engine.cpu.usage
+            let pi = Self.percentItem(
+                usage: engine.cpu.usage, available: engine.cpu.isAvailable)
             let ct = sensorsOn ? engine.sensors.cpuTemp : -1.0
             let ctStr = ct >= 0 ? StatsFormatter.temperature(ct) : nil
             items.append(Item(
-                label: "CPU", value: StatsFormatter.percentage(p),
-                topRow: "CPU", botRow: StatsFormatter.percentage(p),
-                pct: p, history: engine.cpuHistory, color: Self.heat(p), kind: .pct,
+                label: "CPU", value: pi.text,
+                topRow: "CPU", botRow: pi.text,
+                pct: pi.pct, history: engine.cpuHistory, color: pi.color, kind: .pct,
                 temp: ctStr, tempColor: ct >= 0 ? Self.tempHeat(ct) : nil,
                 tempTemplate: nil
             ))
         }
         if engine.showGPU {
-            let p = max(engine.gpu.usage, 0)
-            let v = engine.gpu.isAvailable ? StatsFormatter.percentage(p) : "--"
-            let c = engine.gpu.isAvailable ? Self.heat(p) : .secondaryLabelColor
+            let pi = Self.percentItem(
+                usage: max(engine.gpu.usage, 0), available: engine.gpu.isAvailable)
             let gt = sensorsOn ? engine.sensors.gpuTemp : -1.0
             let gtStr = gt >= 0 ? StatsFormatter.temperature(gt) : nil
             items.append(Item(
-                label: "GPU", value: v,
-                topRow: "GPU", botRow: v,
-                pct: p, history: engine.gpuHistory, color: c, kind: .pct,
+                label: "GPU", value: pi.text,
+                topRow: "GPU", botRow: pi.text,
+                pct: pi.pct, history: engine.gpuHistory, color: pi.color, kind: .pct,
                 temp: gtStr, tempColor: gt >= 0 ? Self.tempHeat(gt) : nil,
                 tempTemplate: nil
             ))
         }
         if engine.showRAM {
             let p = engine.ram.total > 0 ? Double(engine.ram.used) / Double(engine.ram.total) : 0
+            let pi = Self.percentItem(usage: p, available: engine.ram.isAvailable)
             items.append(Item(
-                label: "RAM", value: StatsFormatter.percentage(p),
-                topRow: "RAM", botRow: StatsFormatter.percentage(p),
-                pct: p, history: engine.ramHistory, color: Self.heat(p), kind: .pct,
+                label: "RAM", value: pi.text,
+                topRow: "RAM", botRow: pi.text,
+                pct: pi.pct, history: engine.ramHistory, color: pi.color, kind: .pct,
                 temp: nil, tempColor: nil,
                 tempTemplate: nil
             ))
@@ -192,12 +193,16 @@ final class CombinedMenuBarView: NSView {
             ))
         }
         if engine.showNetwork {
-            let up = StatsFormatter.networkSpeed(engine.network.uploadSpeed)
-            let dn = StatsFormatter.networkSpeed(engine.network.downloadSpeed)
+            let netOn = engine.network.isAvailable
+            // Per-arrow "--" until a rate actually exists: 0 B/s before the
+            // first computed tick, or after a failed read, is not a reading.
+            let up = netOn ? StatsFormatter.networkSpeed(engine.network.uploadSpeed) : "--"
+            let dn = netOn ? StatsFormatter.networkSpeed(engine.network.downloadSpeed) : "--"
             items.append(Item(
                 label: "NET", value: "↑\(up) ↓\(dn)",
                 topRow: "↑\(up)", botRow: "↓\(dn)",
-                pct: -1, history: nil, color: .labelColor, kind: .network,
+                pct: -1, history: nil,
+                color: netOn ? .labelColor : .secondaryLabelColor, kind: .network,
                 temp: nil, tempColor: nil,
                 tempTemplate: nil
             ))
@@ -273,6 +278,19 @@ final class CombinedMenuBarView: NSView {
     private static let tempTemplate = "120°"
     /// Fixed width for the disk free-space slot ("92G" … "99.9T").
     static let diskFreeTemplate = "99.9T"
+
+    /// The one decision every percentage item (CPU, GPU, RAM) makes about
+    /// what to show. An unavailable reading is NOT a percentage: it draws
+    /// "--" at secondary color, pct -1. The -1 also routes dotMatrix's
+    /// drawC/widthC away from the dot branch (0 dots would read as a
+    /// measured 0%) and into the value branch.
+    static func percentItem(usage: Double, available: Bool)
+        -> (text: String, pct: Double, color: NSColor)
+    {
+        guard available else { return ("--", -1, .secondaryLabelColor) }
+        let p = min(max(usage, 0), 1)
+        return (StatsFormatter.percentage(p), p, heat(p))
+    }
 
     private func rowTemplate(for item: Item, top: Bool) -> String? {
         switch item.kind {

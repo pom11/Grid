@@ -34,3 +34,24 @@ import Foundation
     // so an honest first frame is "no value", not "↑0B/s ↓0B/s".
     #expect(!NetworkReader().isAvailable)
 }
+
+// MARK: - percentItem: the one decision every % item makes
+
+@Test func percentItemUnavailableIsNoValueNotZero() {
+    let pi = CombinedMenuBarView.percentItem(usage: 0, available: false)
+    #expect(pi.text == "--")
+    // pct -1 is what routes dotMatrix away from drawing 0 dots (= fake 0%).
+    #expect(pi.pct == -1)
+    #expect(pi.color == .secondaryLabelColor)
+}
+
+@Test func percentItemAvailableDrawsTheMeasuredValue() {
+    let pi = CombinedMenuBarView.percentItem(usage: 0.42, available: true)
+    #expect(pi.pct == 0.42)
+    #expect(pi.text == "42%")
+    #expect(pi.color == CombinedMenuBarView.heat(0.42))
+    // A real, honest 0% still draws 0%:
+    let zero = CombinedMenuBarView.percentItem(usage: 0, available: true)
+    #expect(zero.text == "0%")
+    #expect(zero.pct == 0)
+}

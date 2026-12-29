@@ -146,7 +146,7 @@ Or use the About tab: "Check Now", or leave "Check for updates on launch" enable
 - Presets (saved multi-window layouts) are not built.
 - If you click "Later" on the Accessibility prompt, there is no re-prompt until relaunch — window hotkeys do nothing until granted.
 - Manual config edits (defaults/ranges above) are not validated or clamped.
-- If a system read fails while running, the menu bar keeps showing the last value (frozen numbers, not an error). In Dot Matrix style, a failed GPU read shows as 0 dots.
+- If a system read fails, the affected item shows `--` (no value) instead of a frozen or zero number; it returns once a read succeeds again. Disk is the deliberate exception: it keeps the last good value between its slow refreshes.
 - Two running instances are not prevented — run exactly one.
 - Temperature sensors need SMC access; when unavailable the columns simply disappear.
 

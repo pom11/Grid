@@ -35,9 +35,12 @@ final class ZoneStore: ObservableObject {
             zones = try JSONDecoder().decode([Zone].self, from: data)
             log.debug("Loaded \(self.zones.count) zones")
         } catch {
-            log.error("Failed to load zones: \(error.localizedDescription)")
+            // Never save() here: that replaced a user's zones with the 15
+            // defaults on any parse mistake. Defaults are for this run in
+            // memory only; the file is left exactly as it is, and the one
+            // log line says what happened.
+            log.error("Failed to load zones: \(error.localizedDescription) — using defaults in memory; file left untouched")
             zones = Self.defaultZones
-            save()
         }
     }
 
@@ -119,6 +122,7 @@ final class ZoneStore: ObservableObject {
             let dir = fileURL.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(zones)
+            BrokenFile.keepAside(fileURL, as: [Zone].self)
             try data.write(to: fileURL, options: .atomic)
             log.debug("Saved \(self.zones.count) zones")
         } catch {

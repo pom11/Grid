@@ -177,15 +177,28 @@ struct AppConfig: Codable, Equatable {
     /// Read the config at an explicit path. load() = load(from: fileURL);
     /// the path is a parameter so tests never touch the real
     /// ~/.config/grid/config.json.
+    ///
+    /// A broken file is NEVER written over. First run (no file) seeds
+    /// defaults as before; once a file exists, a read or whole-file
+    /// decode failure means defaults for this run IN MEMORY, one log line
+    /// naming the problem, and the user's file left byte-for-byte
+    /// untouched — overwriting was data loss on a manual-edit mistake
+    /// (one bad value used to reset every setting via the old
+    /// whole-struct throw).
     static func load(from url: URL) -> AppConfig {
-        guard FileManager.default.fileExists(atPath: url.path),
-              let data = try? Data(contentsOf: url),
-              let config = try? JSONDecoder().decode(AppConfig.self, from: data) else {
+        guard FileManager.default.fileExists(atPath: url.path) else {
             let config = AppConfig()
             config.save(to: url)
             return config
         }
-        return config
+        do {
+            let data = try Data(contentsOf: url)
+            return try JSONDecoder().decode(AppConfig.self, from: data)
+        } catch {
+            configLog.error(
+                "Cannot read config '\(url.lastPathComponent, privacy: .public)' (\(error.localizedDescription, privacy: .public)) — using defaults in memory; file left untouched")
+            return AppConfig()
+        }
     }
 
     func save() {

@@ -292,7 +292,11 @@ final class HotKeyManager {
         case .movePrevDisplay: config.hotkeys.movePrevDisplay = combo
         case .zone: return
         }
-        config.save()
+        do {
+            try config.save()
+        } catch {
+            UserError.couldNotSave(AppConfig.fileURL, error)
+        }
     }
 
     func saveZoneCombo(_ combo: KeyCombo?, forZoneIndex index: Int) {

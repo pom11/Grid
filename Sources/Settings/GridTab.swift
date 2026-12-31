@@ -122,7 +122,11 @@ struct GridTab: View {
     }
 
     private func saveConfig() {
-        appConfig.save()
+        do {
+            try appConfig.save()
+        } catch {
+            UserError.couldNotSave(AppConfig.fileURL, error)
+        }
         onZonesChanged?()
     }
 }

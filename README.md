@@ -156,7 +156,7 @@ Built with Swift and SwiftUI. Requires full Xcode. No external SwiftPM dependenc
 
 ```sh
 swift build
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test   # 91 tests, Swift Testing
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test   # 121 tests, Swift Testing
 make build   # assembles ./build/Grid.app
 make run     # launches it
 ```

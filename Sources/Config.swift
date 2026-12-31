@@ -251,3 +251,22 @@ struct AppConfig: Codable, Equatable {
         try data.write(to: url, options: .atomic)
     }
 }
+
+extension AppConfig {
+    /// Read-modify-write save for the two keys the Grid tab owns
+    /// (grid, displayGrids). GridTab caches a whole config while the
+    /// window is open; saving that copy whole used to silently REVERT
+    /// whatever a concurrent writer had since saved to another section
+    /// (monitor menu, hotkeys) back to the cached state. The other
+    /// writers already read fresh and write only their own keys —
+    /// this is the same rule for the last writer that broke it: the
+    /// config is re-read from disk at save time, only grid and
+    /// displayGrids are taken from `edited`, everything else keeps the
+    /// latest on-disk value.
+    static func saveGridFields(from edited: AppConfig, to url: URL) throws {
+        var fresh = load(from: url)
+        fresh.grid = edited.grid
+        fresh.displayGrids = edited.displayGrids
+        try fresh.save(to: url)
+    }
+}

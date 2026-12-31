@@ -122,8 +122,11 @@ struct GridTab: View {
     }
 
     private func saveConfig() {
+        // Read-modify-write: only this tab's keys (grid, displayGrids)
+        // are written; monitor/hotkeys keep their latest disk values
+        // (AppConfig.saveGridFields explains the race).
         do {
-            try appConfig.save()
+            try AppConfig.saveGridFields(from: appConfig, to: AppConfig.fileURL)
         } catch {
             UserError.couldNotSave(AppConfig.fileURL, error)
         }

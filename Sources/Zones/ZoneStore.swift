@@ -96,11 +96,19 @@ final class ZoneStore: ObservableObject {
         )
     }
 
-    func rescaleZones(from oldConfig: GridConfig, to newConfig: GridConfig) {
+    /// Rescale the zones bound to ONE display after that display's grid
+    /// dimensions changed (a preset switch), so zones that were sized in
+    /// the old grid's cell units land on the same part of the screen in
+    /// the new one. `forDisplay` matches only zones explicitly bound to
+    /// that display — a zone with no displayIndex follows the global
+    /// grid, which this path never changes. Saves zones.json when
+    /// anything moved.
+    func rescaleZones(from oldConfig: GridConfig, to newConfig: GridConfig, forDisplay displayIndex: Int) {
         guard oldConfig.columns != newConfig.columns || oldConfig.rows != newConfig.rows else { return }
         let scaleX = Double(newConfig.columns) / Double(oldConfig.columns)
         let scaleY = Double(newConfig.rows) / Double(oldConfig.rows)
-        for i in zones.indices {
+        var changed = false
+        for i in zones.indices where zones[i].displayIndex == displayIndex {
             let old = zones[i].gridSelection
             var r = GridRect(
                 x: Int((Double(old.x) * scaleX).rounded()),
@@ -112,9 +120,11 @@ final class ZoneStore: ObservableObject {
             r.x = min(r.x, newConfig.columns - r.width)
             r.y = min(r.y, newConfig.rows - r.height)
             zones[i].gridSelection = r
+            changed = true
         }
+        guard changed else { return }
         save()
-        log.info("Rescaled \(self.zones.count) zones from \(oldConfig.columns)×\(oldConfig.rows) to \(newConfig.columns)×\(newConfig.rows)")
+        log.info("Rescaled zones for display \(displayIndex, privacy: .public) from \(oldConfig.columns, privacy: .public)x\(oldConfig.rows, privacy: .public) to \(newConfig.columns, privacy: .public)x\(newConfig.rows, privacy: .public)")
     }
 
     func save() {

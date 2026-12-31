@@ -185,12 +185,12 @@ private func writeTempConfig(_ raw: String) throws -> (dir: URL, file: URL) {
     var config = AppConfig.load(from: file)
     #expect(try Data(contentsOf: file) == typed)      // start leaves it alone
     config.monitor.showGPU = false
-    config.save(to: file)                             // a change in the app
+    try config.save(to: file)                         // a change in the app
     let aside = dir.appendingPathComponent("config.json.broken")
     #expect(try Data(contentsOf: aside) == typed)
     #expect(AppConfig.load(from: file).monitor.showGPU == false)
 
-    config.save(to: file)                             // a good file is not moved
+    try config.save(to: file)                         // a good file is not moved
     #expect(try Data(contentsOf: aside) == typed)
 
     let zonesFile = dir.appendingPathComponent("zones.json")

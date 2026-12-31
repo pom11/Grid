@@ -211,7 +211,13 @@ struct AppConfig: Codable, Equatable {
     static func load(from url: URL) -> AppConfig {
         guard FileManager.default.fileExists(atPath: url.path) else {
             let config = AppConfig()
-            config.save(to: url)
+            do {
+                try config.save(to: url)
+            } catch {
+                configLog.error(
+                    "Cannot seed '\(url.lastPathComponent, privacy: .public)' (\(error.localizedDescription, privacy: .public)) — settings cannot persist until this is fixed")
+                UserError.couldNotSave(url, error)
+            }
             return config
         }
         do {
@@ -224,17 +230,43 @@ struct AppConfig: Codable, Equatable {
         }
     }
 
-    func save() {
-        save(to: Self.fileURL)
+    func save() throws {
+        try save(to: Self.fileURL)
     }
 
-    func save(to url: URL) {
+    /// Write self to url. Every step used to be `try?` (encode failure
+    /// was a silent `return`), so a save that failed midway updated the UI
+    /// and persisted NOTHING — after the next relaunch recent edits were
+    /// simply gone, with no message. Failures now throw, and every
+    /// user-triggered save site must surface them (UserError.couldNotSave).
+    /// The write is `.atomic`, so a thrown error always leaves on disk
+    /// exactly the previous complete file — never a half-written one.
+    func save(to url: URL) throws {
         let dir = url.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(self) else { return }
+        let data = try encoder.encode(self)
         BrokenFile.keepAside(url, as: AppConfig.self)
-        try? data.write(to: url, options: .atomic)
+        try data.write(to: url, options: .atomic)
+    }
+}
+
+extension AppConfig {
+    /// Read-modify-write save for the two keys the Grid tab owns
+    /// (grid, displayGrids). GridTab caches a whole config while the
+    /// window is open; saving that copy whole used to silently REVERT
+    /// whatever a concurrent writer had since saved to another section
+    /// (monitor menu, hotkeys) back to the cached state. The other
+    /// writers already read fresh and write only their own keys —
+    /// this is the same rule for the last writer that broke it: the
+    /// config is re-read from disk at save time, only grid and
+    /// displayGrids are taken from `edited`, everything else keeps the
+    /// latest on-disk value.
+    static func saveGridFields(from edited: AppConfig, to url: URL) throws {
+        var fresh = load(from: url)
+        fresh.grid = edited.grid
+        fresh.displayGrids = edited.displayGrids
+        try fresh.save(to: url)
     }
 }

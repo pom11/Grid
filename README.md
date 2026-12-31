@@ -107,8 +107,8 @@ Requires **full Xcode**, not just Command Line Tools — the build compiles `Ass
 
 | Key | Default | Notes |
 |-----|---------|-------|
-| `grid.columns` | `32` | |
-| `grid.rows` | `18` | |
+| `grid.columns` | `32` | hand-edited values are clamped to 1…64 (named in the log) |
+| `grid.rows` | `18` | hand-edited values are clamped to 1…64 (named in the log) |
 | `grid.margin` | `6` | global; applies to every display |
 | `grid.preset` | `"standard"` | |
 | `grid.vertical` | `false` | |
@@ -121,9 +121,9 @@ Requires **full Xcode**, not just Command Line Tools — the build compiles `Ass
 | `monitor.fontSize` | `10` | UI range 8–14 |
 | `monitor.showCPU`, `showGPU`, `showRAM`, `showDisk`, `showSensors`, `showNetwork` | `true` | one key each |
 
-Zones are stored separately in `~/.config/grid/zones.json`. Edit zones in the Grid tab rather than by hand.
+Zones are stored separately in `~/.config/grid/zones.json`. Edit zones in the Grid tab rather than by hand. When a display's grid changes size (a preset switch there), that display's zones are rescaled to the new grid and saved, so they keep covering the same part of the screen instead of snapping to wrong rects.
 
-> **Hand-editing notes.** A wrong value resets only its own key to the default (named once in the log); every other value is kept. A file that cannot be parsed at all — `config.json` or `zones.json` — is not written over at start: Grid uses defaults for that run and leaves your file untouched, so fix the file and relaunch. If you change a setting in the app before that, your unreadable file is kept next to the new one as `config.json.broken` or `zones.json.broken`. A missing file is still seeded with defaults on first run.
+> **Hand-editing notes.** A wrong value resets only its own key to the default (named once in the log); every other value is kept. A file that cannot be parsed at all — `config.json` or `zones.json` — is not written over at start: Grid uses defaults for that run and leaves your file untouched, so fix the file and relaunch. If you change a setting in the app before that, your unreadable file is kept next to the new one as `config.json.broken` or `zones.json.broken`. A missing file is still seeded with defaults on first run. If Grid cannot write a settings file at all (permissions, blocked folder), it now says so: an alert names the file and the reason and states that the change is live until Grid quits. A failed write never leaves a half-written file — the existing one stays byte-for-byte intact and a retry after fixing the cause writes normally. Each settings writer saves only the keys it owns (Grid tab → `grid`/`displayGrids`, monitor menu → `monitor`, hotkey recorder → `hotkeys`), re-reading the file at save time, so changing one section can never roll back another.
 
 ## Update
 
@@ -145,7 +145,7 @@ Or use the About tab: "Check Now", or leave "Check for updates on launch" enable
 
 - Presets (saved multi-window layouts) are not built.
 - If you click "Later" on the Accessibility prompt, there is no re-prompt until relaunch — window hotkeys do nothing until granted.
-- Manual config edits are type-checked per key (a wrong type falls back to that key's default) but not range-checked: `grid.columns`/`rows` and `monitor.fontSize` accept any number. `monitor.refreshInterval` is clamped to the 1 s minimum.
+- Manual config edits are type-checked per key (a wrong type falls back to that key's default). `grid.columns`/`rows` are clamped to 1…64 at load (an out-of-range value is clamped and named once in the log — it can no longer turn zone rects into infinities). `monitor.fontSize` is not range-checked. `monitor.refreshInterval` is clamped to the 1 s minimum.
 - If a system read fails, the affected item shows `--` (no value) instead of a frozen or zero number; it returns once a read succeeds again. Disk is the deliberate exception: it keeps the last good value between its slow refreshes.
 - Two running instances are not prevented — run exactly one.
 - Temperature sensors need SMC access; when unavailable the columns simply disappear.

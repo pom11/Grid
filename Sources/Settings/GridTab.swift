@@ -74,7 +74,37 @@ struct GridTab: View {
         }
         .onAppear { appConfig = AppConfig.load() }
         .onChange(of: appConfig.grid.margin) { _, _ in saveConfig() }
-        .onChange(of: appConfig.displayGrids) { _, _ in saveConfig() }
+        .onChange(of: appConfig.displayGrids) { oldGrids, newGrids in
+            rescaleZonesAfterGridChange(from: oldGrids, to: newGrids)
+            saveConfig()
+        }
+    }
+
+    /// After a per-display preset/vertical change (or an added/removed
+    /// entry, which flips a display between its own override and the
+    /// global grid), rescale the zones of every display whose cell
+    /// count actually changed. Fixes the silent mis-fit after a preset
+    /// switch: zones kept the OLD grid's cell units and snapped to
+    /// wrong rects.
+    private func rescaleZonesAfterGridChange(
+        from oldGrids: [AppConfig.DisplayGridConfig],
+        to newGrids: [AppConfig.DisplayGridConfig]
+    ) {
+        let indexes = Set(oldGrids.map(\.displayIndex) + newGrids.map(\.displayIndex))
+        for index in indexes {
+            let oldConfig = effectiveGrid(for: index, in: oldGrids)
+            let newConfig = effectiveGrid(for: index, in: newGrids)
+            store.rescaleZones(from: oldConfig, to: newConfig, forDisplay: index)
+        }
+    }
+
+    /// The grid a display uses: its own override if one is set,
+    /// otherwise the global grid (same rule as gridConfig(for:)).
+    private func effectiveGrid(
+        for index: Int,
+        in grids: [AppConfig.DisplayGridConfig]
+    ) -> GridConfig {
+        grids.first { $0.displayIndex == index }?.gridConfig ?? appConfig.grid
     }
 
     private func gridConfig(for zone: Zone) -> GridConfig {
@@ -122,7 +152,14 @@ struct GridTab: View {
     }
 
     private func saveConfig() {
-        appConfig.save()
+        // Read-modify-write: only this tab's keys (grid, displayGrids)
+        // are written; monitor/hotkeys keep their latest disk values
+        // (AppConfig.saveGridFields explains the race).
+        do {
+            try AppConfig.saveGridFields(from: appConfig, to: AppConfig.fileURL)
+        } catch {
+            UserError.couldNotSave(AppConfig.fileURL, error)
+        }
         onZonesChanged?()
     }
 }

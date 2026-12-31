@@ -78,7 +78,11 @@ final class StatsEngine: ObservableObject {
             showNetwork: showNetwork,
             fontSize: fontSize
         )
-        config.save()
+        do {
+            try config.save()
+        } catch {
+            UserError.couldNotSave(AppConfig.fileURL, error)
+        }
     }
 
     func start() {

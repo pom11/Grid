@@ -107,8 +107,8 @@ Requires **full Xcode**, not just Command Line Tools — the build compiles `Ass
 
 | Key | Default | Notes |
 |-----|---------|-------|
-| `grid.columns` | `32` | |
-| `grid.rows` | `18` | |
+| `grid.columns` | `32` | hand-edited values are clamped to 1…64 (named in the log) |
+| `grid.rows` | `18` | hand-edited values are clamped to 1…64 (named in the log) |
 | `grid.margin` | `6` | global; applies to every display |
 | `grid.preset` | `"standard"` | |
 | `grid.vertical` | `false` | |
@@ -145,7 +145,7 @@ Or use the About tab: "Check Now", or leave "Check for updates on launch" enable
 
 - Presets (saved multi-window layouts) are not built.
 - If you click "Later" on the Accessibility prompt, there is no re-prompt until relaunch — window hotkeys do nothing until granted.
-- Manual config edits are type-checked per key (a wrong type falls back to that key's default) but not range-checked: `grid.columns`/`rows` and `monitor.fontSize` accept any number. `monitor.refreshInterval` is clamped to the 1 s minimum.
+- Manual config edits are type-checked per key (a wrong type falls back to that key's default). `grid.columns`/`rows` are clamped to 1…64 at load (an out-of-range value is clamped and named once in the log — it can no longer turn zone rects into infinities). `monitor.fontSize` is not range-checked. `monitor.refreshInterval` is clamped to the 1 s minimum.
 - If a system read fails, the affected item shows `--` (no value) instead of a frozen or zero number; it returns once a read succeeds again. Disk is the deliberate exception: it keeps the last good value between its slow refreshes.
 - Two running instances are not prevented — run exactly one.
 - Temperature sensors need SMC access; when unavailable the columns simply disappear.

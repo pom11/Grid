@@ -114,6 +114,15 @@ struct GridConfig: Codable, Equatable, Hashable {
 
     static let `default` = GridConfig()
 
+    /// Accepted range for a hand-edited config.json. `toScreenRect` divides
+    /// the screen frame by these two numbers: 0 turned every zone's window
+    /// rect into an infinite float (no divide trap for CGFloat, no message),
+    /// a negative flipped zones off-screen, and a huge value collapsed the
+    /// cells to zero width. The upper bound covers every preset (max 56
+    /// columns) with room to spare.
+    static let minimumDimension = 1
+    static let maximumDimension = 64
+
     init(columns: Int = 32, rows: Int = 18, margin: CGFloat = 6,
          preset: GridPreset = .standard, vertical: Bool = false) {
         self.columns = columns
@@ -127,11 +136,23 @@ struct GridConfig: Codable, Equatable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         // Per-key fallback: one wrong value resets only its own key
         // (see KeyedDecodingContainer.decodedOrDefault in Config.swift).
-        columns = c.decodedOrDefault(Int.self, forKey: .columns, orDefault: 32)
-        rows = c.decodedOrDefault(Int.self, forKey: .rows, orDefault: 18)
+        // Dimensions are additionally range-clamped — see minimumDimension.
+        columns = Self.clamped(c.decodedOrDefault(Int.self, forKey: .columns, orDefault: 32), key: "columns")
+        rows = Self.clamped(c.decodedOrDefault(Int.self, forKey: .rows, orDefault: 18), key: "rows")
         margin = c.decodedOrDefault(CGFloat.self, forKey: .margin, orDefault: 6)
         preset = c.decodedOrDefault(GridPreset.self, forKey: .preset, orDefault: GridPreset.matching(columns: columns, rows: rows) ?? .standard)
         vertical = c.decodedOrDefault(Bool.self, forKey: .vertical, orDefault: false)
+    }
+
+    /// Clamp one decoded dimension to minimumDimension...maximumDimension,
+    /// naming the offender once in the log.
+    static func clamped(_ value: Int, key: String) -> Int {
+        let bounded = min(max(value, minimumDimension), maximumDimension)
+        if bounded != value {
+            log.error(
+                "\(key, privacy: .public) \(value, privacy: .public) is outside \(minimumDimension)...\(maximumDimension) — clamped to \(bounded, privacy: .public)")
+        }
+        return bounded
     }
 
     /// Apply preset dimensions, respecting vertical toggle
